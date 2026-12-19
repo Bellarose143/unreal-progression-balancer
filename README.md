@@ -55,6 +55,10 @@ Optimization uses the selected type's mean challenge curve. P90, first-trip clea
 
 The Expanded sample defaults to 500 players per evaluation and 160 candidate evaluations. The smaller samples use 1,000 players and 200 candidates. These limits are editable.
 
+**Set a target and rerun.** In this example, the desired challenge for Iron Tunnels (level 4) is changed from 1.05 to 0.90. Clicking **Run simulation** refreshes the dashed target line and the level verdicts. The estimated challenge stays at 1.25 because the combat and item data have stayed the same. This exposes the gap the designer wants to close.
+
+![Editing the level 4 target and running the simulation](Docs/set-target.gif)
+
 ### Interpret the results
 
 | Metric | Meaning |
@@ -78,7 +82,25 @@ The Expanded sample defaults to 500 players per evaluation and 160 candidate eva
 
 ### Suggested demo
 
-Select **Benchmark**, run as Planner, then select Chaser. On the reference data with 1,000 players, level 1 first-trip clears went from approximately 96% for Planners to 41% for Chasers. Optimizing for Chasers evaluated 58 candidate settings, improving curve distance from 0.203 to 0.047 while level 5's modeled quit rate rose from 16.1% to 18.8%. This illustrates why a designer reviews both fit and risk.
+#### Compare player behavior
+
+Select **Benchmark**, run as Planner, then select Chaser. Planners choose gear based on expected combat cost, while Chasers prefer the displayed power number. On the same reference dungeon with 1,000 simulated players, level 1 first-trip clears fall from approximately 96% for Planners to 41% for Chasers. This helps reveal balancing problems that depend on player decision-making.
+
+![Switching from Planner to Chaser changes the simulated curve and outcomes](Docs/compare-player-types.gif)
+
+#### Generate a tuning proposal
+
+Click **Move toward curve** to test the permitted tuning values. The search evaluated 58 candidate configurations for Chasers, reducing the distance from the target from 0.203 to 0.047 in about two seconds. The teal line is the proposed curve, and the results list shows the exact changes to combat, loot and crafting costs.
+
+![Running the bounded search and previewing the proposed challenge curve](Docs/generate-proposal.gif)
+
+#### Review and apply changes
+
+The proposal also reports tradeoffs. Level 5's modeled quit rate rises from 16.1% to 18.8%, despite the improved average curve. Review these outcomes before clicking **Accept changes**. The tool refreshes the current curve immediately, and Ctrl+Z restores the previous settings and results.
+
+![Accepting a tuning proposal and undoing the changes](Docs/accept-and-undo.gif)
+
+#### Explore the expanded dungeon
 
 Switch to **Expanded** to see the longer progression and the effects of randomized encounters, crafting opportunities and chest drops. A 200-player test per archetype produced these counts of players reaching the final level.
 
