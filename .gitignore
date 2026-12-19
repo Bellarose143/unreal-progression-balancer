@@ -1,0 +1,15 @@
+# Unreal generated files
+**/Binaries/
+**/Intermediate/
+**/Saved/
+**/DerivedDataCache/
+.vs/
+.idea/
+*.sln
+*.VC.db
+*.VC.opendb
+*.suo
+*.user
+
+# Editor-generated input defaults
+/Config/DefaultInput.ini
