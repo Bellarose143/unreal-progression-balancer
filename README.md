@@ -167,9 +167,9 @@ CurveTool.Fights Expanded
 
 Player type indices are zero-based. The bundled types are Planner 0, Chaser 1, Loyalist 2, Gambler 3.
 
-## A note on authorship
+## AI Disclaimer
 
-The simulator, fight math, initial search and core editor workflow were implemented by Bella as a personal Unreal C++ learning project. AI assistance was used for initial test data and scaffolding, tutoring and review, later UI polish, and standalone packaging and expanded sample preparation.
+The simulator, fight math, initial search and core editor workflow were implemented by myself as a personal Unreal C++ portfolio project. AI was used for initial test data and creating tickets, tutoring of unfamiliar concepts, final review, and this standalone packaging preparation.
 
 ## License
 
