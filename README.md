@@ -94,6 +94,19 @@ In a separate 500-player Planner run of the Expanded dataset, the search evaluat
 
 See the [baseline screenshot](Docs/expanded-before.png) and [proposal screenshot](Docs/expanded-proposal.png). For a quick exploration, use 100 players and 80 tries; the full Expanded defaults provide a larger comparison.
 
+### Search budget and sample size
+
+The following Expanded runs used the same starting data and 500 Planner seeds per candidate.
+
+| Max tries | Search time | Curve distance (lower is better) | Final-level arrivals | Final-level modeled quit rate |
+| ---: | ---: | ---: | ---: | ---: |
+| 160 | 45.2s | 0.280 to 0.123 | 382 to 478 | 92.9% to 57.7% |
+| 320 | 85.2s | 0.280 to 0.081 | 382 to 489 | 92.9% to 45.0% |
+
+The 320-try proposal brought nine of ten levels within the target tolerance. See the [larger search screenshot](Docs/expanded-320-proposal.jpg). Both searches reached the evaluation cap. Increasing Max Tries gives the local search more evaluations, until it reaches the cap or finds no improving move within the knob bounds.
+
+Players Per Try controls the sample used to estimate each candidate's results. Increasing it can reduce sampling noise and costs more computation. Re-evaluating the original and 320-try tuned data with 1,000 Planners produced curve distances of 0.278 and 0.080, respectively, and final-level quit rates of 93.4% and 43.1%. The 1,000-player run includes the original 500 seeds plus 500 additional seeds. An independent seed set would provide a stronger validation.
+
 The four player archetypes are Planner (chooses the lowest expected health cost), Chaser (prefers high displayed power), Loyalist (favors a weapon family) and Gambler (takes risks and rarely retreats).
 
 The Expanded scenario follows the player through an entrance, wildwood, caves, tunnels, crypt, foundry and volcanic depths. Silver, steel, silk and obsidian unlock new crafting options. Encounter mixtures and chest drops vary between seeded runs, so players can arrive with different equipment and resources.
@@ -140,7 +153,7 @@ In the cloned demo project, with that editor closed, run the following from Powe
 .\TestPlugin.ps1 -EngineRoot "D:\Epic Games\UE_5.8"
 ```
 
-Or open UnrealÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s Automation test window, search for `ProgressionBalancer`, and run all matching tests.
+Or open the Unreal Automation test window, search for ProgressionBalancer, and run all matching tests.
 
 ### Console commands
 
