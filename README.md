@@ -78,8 +78,6 @@ The Expanded sample defaults to 500 players per evaluation and 160 candidate eva
 
 ### Suggested demo
 
-See the [recording walkthrough](Docs/DEMO.md) for a step-by-step video demonstration.
-
 Select **Benchmark**, run as Planner, then select Chaser. On the reference data with 1,000 players, level 1 first-trip clears went from approximately 96% for Planners to 41% for Chasers. Optimizing for Chasers evaluated 58 candidate settings, improving curve distance from 0.203 to 0.047 while level 5's modeled quit rate rose from 16.1% to 18.8%. This illustrates why a designer reviews both fit and risk.
 
 Switch to **Expanded** to see the longer progression and the effects of randomized encounters, crafting opportunities and chest drops. A 200-player test per archetype produced these counts of players reaching the final level.
