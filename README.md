@@ -192,6 +192,7 @@ Player type indices are zero-based. The bundled types are Planner 0, Chaser 1, L
 ## AI Disclaimer
 
 The simulator, fight math, initial search and core editor workflow were implemented by myself as a personal Unreal C++ portfolio project. AI was used for initial test data and creating tickets, tutoring of unfamiliar concepts, final review, and this standalone packaging preparation.
+Also it made the clips and instructions used in this ReadME.
 
 ## License
 
