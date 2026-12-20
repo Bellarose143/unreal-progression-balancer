@@ -8,7 +8,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-// These always use the draft, not your edited asset
+// Use deterministic sample data
 namespace
 {
 	constexpr EAutomationTestFlags CheckFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
@@ -44,10 +44,10 @@ namespace
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolFightCheck, "ProgressionBalancer.Step2.FightCost", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolFightCheck, "ProgressionBalancer.Combat.FightCost", CheckFlags)
 bool FCurveToolFightCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	const FDungeonLevel& LevelTwo = Tuning.Levels[1];
 	const FDungeonEnemy& Boar = *Tuning.FindEnemy(TEXT("Boar"));
 	const FDungeonEnemy& Rats = *Tuning.FindEnemy(TEXT("Rats"));
@@ -76,10 +76,10 @@ bool FCurveToolFightCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolTripCostCheck, "ProgressionBalancer.Step2.TripCost", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolTripCostCheck, "ProgressionBalancer.Combat.TripCost", CheckFlags)
 bool FCurveToolTripCostCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	const FDungeonGear& SharpRock = FindGear(Tuning, TEXT("Sharp Rock"));
 
 	TestNearlyEqual(TEXT("Level 1 trip with a Sharp Rock"), FightMath::GetTripCost(Tuning, Tuning.Levels[0], SharpRock, nullptr), 98.67f, 0.05f);
@@ -87,10 +87,10 @@ bool FCurveToolTripCostCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolCraftingCheck, "ProgressionBalancer.Step3.Crafting", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolCraftingCheck, "ProgressionBalancer.Player.Crafting", CheckFlags)
 bool FCurveToolCraftingCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	FSimulatedPlayer Player(Tuning, Tuning.PlayerTypes[0], 1);
 
 	// Everyone starts with 2 branch, 2 rock, 1 rope
@@ -115,18 +115,18 @@ bool FCurveToolCraftingCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolTripCheck, "ProgressionBalancer.Step3.Trip", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolTripCheck, "ProgressionBalancer.Player.Trip", CheckFlags)
 bool FCurveToolTripCheck::RunTest(const FString& Parameters)
 {
 	// So strong that nothing can stop them
-	FDungeonTuning EasyTuning = DungeonDraft::MakeDraftTuning();
+	FDungeonTuning EasyTuning = DungeonSamples::MakeDraftTuning();
 	EasyTuning.MaxHealth = 100000;
 	FSimulatedPlayer StrongPlayer(EasyTuning, EasyTuning.PlayerTypes[0], 1);
 	TestTrue(TEXT("A huge health bar clears the level"), StrongPlayer.TakeTrip(EasyTuning.Levels[0]) == ETripResult::Cleared);
 	TestEqual(TEXT("Five rooms bring home 5 branch on top of 2"), StrongPlayer.GetMaterialCount(TEXT("Branch")), 7);
 
 	// So weak that the first fight ends it
-	FDungeonTuning DeadlyTuning = DungeonDraft::MakeDraftTuning();
+	FDungeonTuning DeadlyTuning = DungeonSamples::MakeDraftTuning();
 	DeadlyTuning.MaxHealth = 1;
 	DeadlyTuning.StartingHeals = 0;
 	FSimulatedPlayer WeakPlayer(DeadlyTuning, DeadlyTuning.PlayerTypes[0], 1);
@@ -134,7 +134,7 @@ bool FCurveToolTripCheck::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Dying loses the bag"), WeakPlayer.GetMaterialCount(TEXT("Branch")), 2);
 
 	// So careful that one room is enough
-	FDungeonTuning CarefulTuning = DungeonDraft::MakeDraftTuning();
+	FDungeonTuning CarefulTuning = DungeonSamples::MakeDraftTuning();
 	CarefulTuning.MaxHealth = 1000;
 	CarefulTuning.PlayerTypes[0].Caution = 1000.0f;
 	FSimulatedPlayer CarefulPlayer(CarefulTuning, CarefulTuning.PlayerTypes[0], 1);
@@ -144,23 +144,24 @@ bool FCurveToolTripCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolJourneyCheck, "ProgressionBalancer.Step3.Journey", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolJourneyCheck, "ProgressionBalancer.Simulation.Journey", CheckFlags)
 bool FCurveToolJourneyCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	const TArray<FPlayerLevelResult> Journey = DungeonSimulator::SimulateOnePlayer(Tuning, Tuning.PlayerTypes[0], 1);
 	const TArray<FPlayerLevelResult> SameJourney = DungeonSimulator::SimulateOnePlayer(Tuning, Tuning.PlayerTypes[0], 1);
 
 	if (!TestTrue(TEXT("Reached at least one level"), Journey.Num() > 0)) return false;
 	if (!TestEqual(TEXT("The same seed gives the same journey"), SameJourney.Num(), Journey.Num())) return false;
 
-	for (int32 i = 0; i < Journey.Num(); i++)
+	for (int32 LevelIndex = 0; LevelIndex < Journey.Num(); ++LevelIndex)
 	{
-		const bool bIsLastLevel = i == Journey.Num() - 1;
-		TestEqual(TEXT("Levels come in order"), Journey[i].LevelIndex, i);
-		TestTrue(TEXT("Took 1 to 12 trips"), Journey[i].Trips >= 1 && Journey[i].Trips <= Tuning.MaxTrips);
-		TestEqual(TEXT("The same seed takes the same trips"), SameJourney[i].Trips, Journey[i].Trips);
-		TestTrue(TEXT("Only the last level can be uncleared"), Journey[i].bClearedLevel || bIsLastLevel);
+		const FPlayerLevelResult& Result = Journey[LevelIndex];
+		const bool bIsLastLevel = LevelIndex == Journey.Num() - 1;
+		TestEqual(TEXT("Levels come in order"), Result.LevelIndex, LevelIndex);
+		TestTrue(TEXT("Took 1 to 12 trips"), Result.Trips >= 1 && Result.Trips <= Tuning.MaxTrips);
+		TestEqual(TEXT("The same seed takes the same trips"), SameJourney[LevelIndex].Trips, Result.Trips);
+		TestTrue(TEXT("Only the last level can be uncleared"), Result.bClearedLevel || bIsLastLevel);
 	}
 
 	// Nobody survives this one
@@ -178,11 +179,11 @@ bool FCurveToolJourneyCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolSummaryCheck, "ProgressionBalancer.Step4.Summary", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolSummaryCheck, "ProgressionBalancer.Simulation.Summary", CheckFlags)
 bool FCurveToolSummaryCheck::RunTest(const FString& Parameters)
 {
 	// Two players on level 1, and one gives up
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	FPlayerLevelResult Winner;
 	Winner.ArrivalChallenge = 1.0f;
 	Winner.Trips = 1;
@@ -210,45 +211,46 @@ bool FCurveToolSummaryCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolManyPlayersCheck, "ProgressionBalancer.Step4.ManyPlayers", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolManyPlayersCheck, "ProgressionBalancer.Simulation.ManyPlayers", CheckFlags)
 bool FCurveToolManyPlayersCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	const TArray<FLevelSummary> Summaries = SummarizeType(Tuning, 0, 2000);
 
 	if (!TestEqual(TEXT("One summary per level"), Summaries.Num(), 5)) return false;
 
 	TestEqual(TEXT("All 2000 players reach level 1"), Summaries[0].PlayersWhoArrived, 2000);
 
-	// Measured on the finished version
+	// Reference results for fixed seeds
 	const float ExpectedChallenge[] = { 0.82f, 0.85f, 1.00f, 1.01f, 1.12f };
 	const float ExpectedFirstTry[] = { 0.98f, 0.88f, 0.56f, 0.55f, 0.47f };
 
-	for (int32 i = 0; i < Summaries.Num(); i++)
+	for (int32 LevelIndex = 0; LevelIndex < Summaries.Num(); ++LevelIndex)
 	{
-		TestNearlyEqual(*FString::Printf(TEXT("Level %d average challenge"), i + 1), Summaries[i].AverageChallenge, ExpectedChallenge[i], 0.04f);
-		TestNearlyEqual(*FString::Printf(TEXT("Level %d first try clears"), i + 1), Summaries[i].FirstTripClearRate, ExpectedFirstTry[i], 0.07f);
-		TestTrue(*FString::Printf(TEXT("Level %d is on target"), i + 1), Summaries[i].Verdict == ELevelVerdict::OnTarget);
+		const FLevelSummary& Summary = Summaries[LevelIndex];
+		TestNearlyEqual(*FString::Printf(TEXT("Level %d average challenge"), LevelIndex + 1), Summary.AverageChallenge, ExpectedChallenge[LevelIndex], 0.04f);
+		TestNearlyEqual(*FString::Printf(TEXT("Level %d first try clears"), LevelIndex + 1), Summary.FirstTripClearRate, ExpectedFirstTry[LevelIndex], 0.07f);
+		TestTrue(*FString::Printf(TEXT("Level %d is on target"), LevelIndex + 1), Summary.Verdict == ELevelVerdict::OnTarget);
 	}
 
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolSearchCheck, "ProgressionBalancer.Step5.Search", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolSearchCheck, "ProgressionBalancer.Search.BoundedOptimization", CheckFlags)
 bool FCurveToolSearchCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning RaceTuning = DungeonDraft::MakeRaceTuning();
-	const TArray<FTuningKnob> Knobs = DungeonDraft::MakeRaceKnobs();
-	const float StartDistance = CurveSearch::ScoreTuning(RaceTuning, 1000);
+	const FDungeonTuning BenchmarkTuning = DungeonSamples::MakeBenchmarkTuning();
+	const TArray<FTuningKnob> Knobs = DungeonSamples::MakeBenchmarkKnobs();
+	const float StartDistance = CurveSearch::ScoreTuning(BenchmarkTuning, 1000);
 
-	TestNearlyEqual(TEXT("The race starts about 0.117 from the curve"), StartDistance, 0.117f, 0.02f);
+	TestNearlyEqual(TEXT("Benchmark starts about 0.117 from the curve"), StartDistance, 0.117f, 0.02f);
 
-	const FCurveSearchResult Result = CurveSearch::SearchTowardCurve(RaceTuning, Knobs, 1000, 200);
+	const FCurveSearchResult Result = CurveSearch::SearchTowardCurve(BenchmarkTuning, Knobs, 1000, 200);
 
 	TestTrue(TEXT("Counted its tries"), Result.Tries > 0 && Result.Tries <= 200);
 	TestNearlyEqual(TEXT("Start distance was recorded"), Result.StartDistance, StartDistance, 0.001f);
 	TestNearlyEqual(TEXT("Best distance belongs to the best tuning"), CurveSearch::ScoreTuning(Result.BestTuning, 1000), Result.BestDistance, 0.001f);
-	TestTrue(*FString::Printf(TEXT("Got under 0.08 (yours: %.3f). Stuck near 0.11? Try every nudge first, then keep only the best"), Result.BestDistance), Result.BestDistance < 0.08f && Result.BestDistance > 0.0f);
+	TestTrue(*FString::Printf(TEXT("Optimized curve distance below 0.08 (actual: %.3f)"), Result.BestDistance), Result.BestDistance < 0.08f && Result.BestDistance > 0.0f);
 
 	for (const FTuningKnob& Knob : Knobs)
 	{
@@ -256,14 +258,14 @@ bool FCurveToolSearchCheck::RunTest(const FString& Parameters)
 		TestTrue(*FString::Printf(TEXT("%s stayed inside its limits"), *Knob.GetLabel()), Value >= Knob.Minimum && Value <= Knob.Maximum);
 	}
 
-	// Two tries allowed means two tries used
-	const FCurveSearchResult ShortSearch = CurveSearch::SearchTowardCurve(RaceTuning, Knobs, 50, 2);
+	// Enforce the search budget
+	const FCurveSearchResult ShortSearch = CurveSearch::SearchTowardCurve(BenchmarkTuning, Knobs, 50, 2);
 	TestEqual(TEXT("Stops at the try limit"), ShortSearch.Tries, 2);
 
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolChartCheck, "ProgressionBalancer.Step7.ChartPoints", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolChartCheck, "ProgressionBalancer.Editor.ChartPoints", CheckFlags)
 bool FCurveToolChartCheck::RunTest(const FString& Parameters)
 {
 	const FVector2f ChartSize(400.0f, 200.0f);
@@ -278,7 +280,7 @@ bool FCurveToolChartCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolReviewCheck, "ProgressionBalancer.Step8.SideEffects", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolReviewCheck, "ProgressionBalancer.Editor.SideEffects", CheckFlags)
 bool FCurveToolReviewCheck::RunTest(const FString& Parameters)
 {
 	const TArray<FLevelSummary> Before = { MakeSummary(0, 0.8f, 0.8f, ELevelVerdict::OnTarget), MakeSummary(1, 1.0f, 1.3f, ELevelVerdict::TooHard) };
@@ -295,10 +297,10 @@ bool FCurveToolReviewCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolPlayerTypesCheck, "ProgressionBalancer.Step9.PlayerTypes", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolPlayerTypesCheck, "ProgressionBalancer.Player.Archetypes", CheckFlags)
 bool FCurveToolPlayerTypesCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	const TArray<FLevelSummary> Chaser = SummarizeType(Tuning, 1, 2000);
 	const TArray<FLevelSummary> Loyalist = SummarizeType(Tuning, 2, 2000);
 
@@ -312,10 +314,10 @@ bool FCurveToolPlayerTypesCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolRandomWorldCheck, "ProgressionBalancer.Step9.RandomWorld", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolRandomWorldCheck, "ProgressionBalancer.Simulation.RandomWorld", CheckFlags)
 bool FCurveToolRandomWorldCheck::RunTest(const FString& Parameters)
 {
-	FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	Tuning.MixVariety = 0.6f;
 
 	const FDungeonTuning FirstWorld = DungeonSimulator::RollRandomWorld(Tuning, 1);
@@ -348,10 +350,10 @@ bool FCurveToolRandomWorldCheck::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolChestCheck, "ProgressionBalancer.Step9.Chests", CheckFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolChestCheck, "ProgressionBalancer.Player.ChestLoot", CheckFlags)
 bool FCurveToolChestCheck::RunTest(const FString& Parameters)
 {
-	FDungeonTuning Tuning = DungeonDraft::MakeDraftTuning();
+	FDungeonTuning Tuning = DungeonSamples::MakeDraftTuning();
 	Tuning.MaxHealth = 100000;
 	Tuning.ChestChance = 1.0f;
 	FSimulatedPlayer Player(Tuning, Tuning.PlayerTypes[0], 1);
@@ -362,7 +364,10 @@ bool FCurveToolChestCheck::RunTest(const FString& Parameters)
 
 	for (const FDungeonGear& Gear : Tuning.Gear)
 	{
-		if (Gear.Tier == 0 || !Player.OwnsGear(Gear.Name)) continue;
+		if (Gear.Tier == 0 || !Player.OwnsGear(Gear.Name))
+		{
+			continue;
+		}
 
 		if (Gear.Tier == Tuning.Levels[2].GearTier)
 		{
@@ -383,9 +388,9 @@ bool FCurveToolChestCheck::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCurveToolDemoReadinessCheck, "ProgressionBalancer.ValidationAndCohort", CheckFlags)
 bool FCurveToolDemoReadinessCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Draft = DungeonDraft::MakeDraftTuning();
+	const FDungeonTuning Draft = DungeonSamples::MakeDraftTuning();
 	TestTrue(TEXT("Draft tuning is valid"), Draft.GetValidationError().IsEmpty());
-	TestTrue(TEXT("Draft knobs are valid"), TuningKnobs::GetValidationError(Draft, DungeonDraft::MakeDraftKnobs()).IsEmpty());
+	TestTrue(TEXT("Draft knobs are valid"), TuningKnobs::GetValidationError(Draft, DungeonSamples::MakeDraftKnobs()).IsEmpty());
 
 	FDungeonTuning NoWeapon = Draft;
 	NoWeapon.Gear.RemoveAll([](const FDungeonGear& Gear)
@@ -418,8 +423,8 @@ bool FCurveToolDemoReadinessCheck::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FExpandedDungeonCheck, "ProgressionBalancer.ExpandedDataset", CheckFlags)
 bool FExpandedDungeonCheck::RunTest(const FString& Parameters)
 {
-	const FDungeonTuning Tuning = DungeonDraft::MakeExpandedTuning();
-	const TArray<FTuningKnob> Knobs = DungeonDraft::MakeExpandedKnobs();
+	const FDungeonTuning Tuning = DungeonSamples::MakeExpandedTuning();
+	const TArray<FTuningKnob> Knobs = DungeonSamples::MakeExpandedKnobs();
 
 	TestTrue(TEXT("Expanded tuning validates"), Tuning.GetValidationError().IsEmpty());
 	TestTrue(TEXT("Expanded knobs validate"), TuningKnobs::GetValidationError(Tuning, Knobs).IsEmpty());
@@ -434,7 +439,10 @@ bool FExpandedDungeonCheck::RunTest(const FString& Parameters)
 	{
 		const TArray<FLevelSummary> Summaries = SummarizeType(Tuning, Index, 200);
 		TestEqual(TEXT("Expanded summaries cover ten levels"), Summaries.Num(), 10);
-		if (Summaries.Num() != 10) continue;
+		if (Summaries.Num() != 10)
+		{
+			continue;
+		}
 		TestTrue(TEXT("Players make it to the final depth"), Summaries.Last().PlayersWhoArrived > 0);
 		AddInfo(FString::Printf(TEXT("%s: %d/%d reach level 10; curve distance %.3f."),
 			*Tuning.PlayerTypes[Index].Name.ToString(), Summaries.Last().PlayersWhoArrived, 200,

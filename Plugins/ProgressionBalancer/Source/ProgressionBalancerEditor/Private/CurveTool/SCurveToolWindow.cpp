@@ -744,7 +744,7 @@ void SCurveToolWindow::UpdateChart(const TArray<FLevelSummary>& Before, const TA
 	TArray<float> AfterCurve;
 	TArray<float> UnluckyCurve;
 
-	for (FLevelSummary LevelSummary : Before)
+	for (const FLevelSummary& LevelSummary : Before)
 	{
 		Target.Add(LevelSummary.TargetChallenge);
 		if (LevelSummary.PlayersWhoArrived > 0)
@@ -753,7 +753,7 @@ void SCurveToolWindow::UpdateChart(const TArray<FLevelSummary>& Before, const TA
 		}
 	}
 
-	for (FLevelSummary LevelSummary : After)
+	for (const FLevelSummary& LevelSummary : After)
 	{
 		if (LevelSummary.PlayersWhoArrived > 0)
 		{
@@ -764,7 +764,10 @@ void SCurveToolWindow::UpdateChart(const TArray<FLevelSummary>& Before, const TA
 	const TArray<FLevelSummary>& VisibleSummaries = After.IsEmpty() ? Before : After;
 	for (const FLevelSummary& Summary : VisibleSummaries)
 	{
-		if (Summary.PlayersWhoArrived == 0) break;
+		if (Summary.PlayersWhoArrived == 0)
+		{
+			break;
+		}
 		UnluckyCurve.Add(Summary.UnluckyChallenge);
 	}
 
@@ -827,9 +830,9 @@ TSharedRef<SWidget> SCurveToolWindow::MakeReviewList()
 					+ SHeaderRow::Column("Before").DefaultLabel(LOCTEXT("BeforeColumn", "Current / Before")).FixedWidth(120.0f)
 					+ SHeaderRow::Column("After").DefaultLabel(LOCTEXT("AfterColumn", "Proposed")).FixedWidth(108.0f)
 					+ SHeaderRow::Column("Change").DefaultLabel(LOCTEXT("ChangeColumn", "Change")).FixedWidth(72.0f)
-				+ SHeaderRow::Column("Arrivals").DefaultLabel(LOCTEXT("ArrivalsColumn", "Arrivals")).FixedWidth(104.0f)
-				+ SHeaderRow::Column("P90").DefaultLabel(LOCTEXT("P90Column", "P90 challenge")).FixedWidth(118.0f)
-				+ SHeaderRow::Column("Quit").DefaultLabel(LOCTEXT("QuitColumn", "Quit rate")).FixedWidth(124.0f)
+					+ SHeaderRow::Column("Arrivals").DefaultLabel(LOCTEXT("ArrivalsColumn", "Arrivals")).FixedWidth(124.0f)
+					+ SHeaderRow::Column("P90").DefaultLabel(LOCTEXT("P90Column", "P90 challenge")).FixedWidth(118.0f)
+					+ SHeaderRow::Column("Quit").DefaultLabel(LOCTEXT("QuitColumn", "Quit rate")).FixedWidth(124.0f)
 					+ SHeaderRow::Column("Result").DefaultLabel(LOCTEXT("ResultColumn", "Outcome")).FillWidth(1.0f)
 				)
 			]

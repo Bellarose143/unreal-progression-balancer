@@ -3,9 +3,11 @@
 
 float CurveSearch::ScoreTuning(const FDungeonTuning& Tuning, int32 PlayerCount, int32 PlayerTypeIndex)
 {
-	return DungeonSimulator::GetDistanceFromCurve(
-		DungeonSimulator::SummarizeLevels(Tuning,
-			DungeonSimulator::SimulateManyPlayers(Tuning, Tuning.PlayerTypes[PlayerTypeIndex], PlayerCount)));
+	const FDungeonPlayerType& PlayerType = Tuning.PlayerTypes[PlayerTypeIndex];
+	const TArray<FPlayerLevelResult> Results = DungeonSimulator::SimulateManyPlayers(Tuning, PlayerType, PlayerCount);
+	const TArray<FLevelSummary> Summaries = DungeonSimulator::SummarizeLevels(Tuning, Results);
+
+	return DungeonSimulator::GetDistanceFromCurve(Summaries);
 }
 
 FCurveSearchResult CurveSearch::SearchTowardCurve(const FDungeonTuning& StartTuning, const TArray<FTuningKnob>& Knobs, int32 PlayersPerTry, int32 MaxTries, int32 PlayerTypeIndex)
@@ -14,14 +16,15 @@ FCurveSearchResult CurveSearch::SearchTowardCurve(const FDungeonTuning& StartTun
 	FCurveSearchResult Result;
 	Result.BestTuning = StartTuning;
 
-	Result.StartDistance = Result.BestDistance = ScoreTuning(StartTuning, PlayersPerTry, PlayerTypeIndex);
-	bool FoundBetterTuning = true;
+	Result.StartDistance = ScoreTuning(StartTuning, PlayersPerTry, PlayerTypeIndex);
+	Result.BestDistance = Result.StartDistance;
+	bool bFoundBetterTuning = true;
 
-	while (FoundBetterTuning && Result.Tries < MaxTries)
+	while (bFoundBetterTuning && Result.Tries < MaxTries)
 	{
 		FDungeonTuning BestThisRound = Result.BestTuning;
 		float BestDistanceThisRound = Result.BestDistance;
-		FoundBetterTuning = false;
+		bFoundBetterTuning = false;
 
 		for (const FTuningKnob& Knob : Knobs)
 		{
@@ -32,7 +35,7 @@ FCurveSearchResult CurveSearch::SearchTowardCurve(const FDungeonTuning& StartTun
 					break;
 				}
 
-				const int NewValue = TuningKnobs::GetValue(Result.BestTuning, Knob) + Nudge;
+				const int32 NewValue = TuningKnobs::GetValue(Result.BestTuning, Knob) + Nudge;
 				if (NewValue > Knob.Maximum || NewValue < Knob.Minimum)
 				{
 					continue;
@@ -46,7 +49,7 @@ FCurveSearchResult CurveSearch::SearchTowardCurve(const FDungeonTuning& StartTun
 
 				if (CandidateDistance < BestDistanceThisRound)
 				{
-					FoundBetterTuning = true;
+					bFoundBetterTuning = true;
 					BestDistanceThisRound = CandidateDistance;
 					BestThisRound = TuningCandidate;
 				}

@@ -2,7 +2,7 @@
 
 #include "DungeonTypes.h"
 
-// How one player did on one level
+// One player's result per level
 struct FPlayerLevelResult
 {
 	int32 LevelIndex = 0;
@@ -16,7 +16,7 @@ struct FPlayerLevelResult
 	bool bClearedLevel = false;
 };
 
-// How everyone did on one level
+// Aggregated results per level
 struct FLevelSummary
 {
 	int32 LevelIndex = 0;
@@ -27,7 +27,7 @@ struct FLevelSummary
 	float QuitRate = 0.0f;
 	ELevelVerdict Verdict = ELevelVerdict::OnTarget;
 
-	// Step 9: 1 in 10 players has it harder
+	// 90th percentile of arrival challenge
 	float UnluckyChallenge = 0.0f;
 };
 
@@ -36,7 +36,7 @@ namespace DungeonSimulator
 	// One entry per level reached
 	TArray<FPlayerLevelResult> SimulateOnePlayer(const FDungeonTuning& Tuning, const FDungeonPlayerType& PlayerType, int32 Seed);
 
-	// Everyone's entries in one list
+	// Results from every simulated player
 	TArray<FPlayerLevelResult> SimulateManyPlayers(const FDungeonTuning& Tuning, const FDungeonPlayerType& PlayerType, int32 PlayerCount, int32 FirstSeed = 1);
 
 	// One entry per level in the tuning
@@ -45,7 +45,7 @@ namespace DungeonSimulator
 	// 0 means exactly on the curve
 	float GetDistanceFromCurve(const TArray<FLevelSummary>& Summaries);
 
-	// Step 9: this player's own dungeon
+	// Seeded encounter variation
 	FDungeonTuning RollRandomWorld(const FDungeonTuning& Tuning, int32 Seed);
 
 	FString GetVerdictText(ELevelVerdict Verdict);

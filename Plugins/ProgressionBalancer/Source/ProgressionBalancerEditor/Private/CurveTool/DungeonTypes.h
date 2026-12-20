@@ -24,7 +24,7 @@ enum class EGearFamily : uint8
 	Net
 };
 
-// How a player type picks gear
+// Equipment selection policy
 UENUM()
 enum class EGearChoice : uint8
 {
@@ -49,7 +49,7 @@ enum class ELevelVerdict : uint8
 	TooEasy
 };
 
-// Which number a knob turns
+// Tunable numeric fields
 UENUM()
 enum class EKnobKind : uint8
 {
@@ -125,7 +125,7 @@ struct FDungeonGear
 	UPROPERTY(EditAnywhere, Category = "Gear")
 	TMap<FName, int32> Cost;
 
-	// The number an item sheet would show
+	// Listed damage per second
 	float GetPower() const;
 };
 
@@ -223,11 +223,11 @@ struct FDungeonTuning
 	UPROPERTY(EditAnywhere, Category = "Trips")
 	int32 MaxTrips = 12;
 
-	// Step 9: 0 gives everyone the same mix
+	// Zero uses the original encounter mix
 	UPROPERTY(EditAnywhere, Category = "Random World", meta = (ClampMin = 0, ClampMax = 1))
 	float MixVariety = 0.0f;
 
-	// Step 9: chance per room to find gear
+	// Chance per room to find gear
 	UPROPERTY(EditAnywhere, Category = "Random World", meta = (ClampMin = 0, ClampMax = 1))
 	float ChestChance = 0.0f;
 
@@ -235,7 +235,7 @@ struct FDungeonTuning
 	FString GetValidationError() const;
 };
 
-// A number the tool may change, with limits
+// Bounded search parameter
 USTRUCT()
 struct FTuningKnob
 {
@@ -281,34 +281,34 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Search", meta = (ClampMin = 1))
 	int32 MaxTries = 200;
 
-	// Never ends up in a packaged game
-	virtual bool IsEditorOnly() const override { return true; }
+	virtual bool IsEditorOnly() const override
+	{
+		return true;
+	}
 
-	// Create a temporary, editable sample.
+	// Create a temporary editable sample
 	static UDungeonTuningAsset* CreateSample(FName Preset);
 	static UDungeonTuningAsset* LoadByName(const FString& AssetName);
 
-	// Puts the draft dungeon back
-	UFUNCTION(CallInEditor, Category = "Reset")
+	UFUNCTION(CallInEditor, Category = "Reset", meta = (DisplayName = "Reset to Draft"))
 	void ResetToDraft();
 
-	// Sets up the step 5 race
-	UFUNCTION(CallInEditor, Category = "Reset")
+	UFUNCTION(CallInEditor, Category = "Reset", meta = (DisplayName = "Reset to Benchmark"))
 	void ResetToRace();
 
-	UFUNCTION(CallInEditor, Category = "Reset")
+	UFUNCTION(CallInEditor, Category = "Reset", meta = (DisplayName = "Reset to Expanded"))
 	void ResetToExpanded();
 };
 
-namespace DungeonDraft
+namespace DungeonSamples
 {
-	// The checks are measured on this draft
+	// Reference dataset
 	FDungeonTuning MakeDraftTuning();
 	TArray<FTuningKnob> MakeDraftKnobs();
 
-	// The draft with a problem planted in it
-	FDungeonTuning MakeRaceTuning();
-	TArray<FTuningKnob> MakeRaceKnobs();
+	// Benchmark with known balance issues
+	FDungeonTuning MakeBenchmarkTuning();
+	TArray<FTuningKnob> MakeBenchmarkKnobs();
 
 	FDungeonTuning MakeExpandedTuning();
 	TArray<FTuningKnob> MakeExpandedKnobs();

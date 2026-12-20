@@ -12,34 +12,39 @@ FDungeonEnemy FightMath::ScaleEnemy(const FDungeonEnemy& Enemy, const FDungeonLe
 
 float FightMath::GetFightCost(const FDungeonEnemy& Enemy, const FDungeonLevel& Level, const FDungeonGear& Weapon, const FDungeonGear* Defence)
 {
-	FDungeonEnemy DungeonEnemy = ScaleEnemy(Enemy, Level);
+	const FDungeonEnemy ScaledEnemy = ScaleEnemy(Enemy, Level);
 
-	int32 DamagePerSwing = FMath::Max(1, Weapon.Damage - DungeonEnemy.Armor);
-	int32 SwingsToKill = FMath::DivideAndRoundUp (DungeonEnemy.Health, DamagePerSwing);
-	float SecondsPerKill = SwingsToKill / Weapon.SwingsPerSecond;
-	const float EnemyCount = static_cast<float>(DungeonEnemy.Count);
+	const int32 DamagePerSwing = FMath::Max(1, Weapon.Damage - ScaledEnemy.Armor);
+	const int32 SwingsToKill = FMath::DivideAndRoundUp(ScaledEnemy.Health, DamagePerSwing);
+	const float SecondsPerKill = SwingsToKill / Weapon.SwingsPerSecond;
+	const float EnemyCount = static_cast<float>(ScaledEnemy.Count);
+	// Each defeated enemy stops attacking
 	const float AttackerCount = EnemyCount * (EnemyCount + 1.0f) / 2.0f;
 	float SecondsOfAttacks = SecondsPerKill * AttackerCount;
 
-	int32 HitCopy = DungeonEnemy.Hit;
+	int32 EnemyHit = ScaledEnemy.Hit;
 	if (Defence != nullptr)
 	{
 		SecondsOfAttacks = FMath::Max(0.0f, SecondsOfAttacks - Defence->SecondsHeld);
-		HitCopy = FMath::Max(1, HitCopy - Defence->HitReduction);
+		EnemyHit = FMath::Max(1, EnemyHit - Defence->HitReduction);
 	}
 
-	return SecondsOfAttacks * HitCopy;
+	const float FightCost = SecondsOfAttacks * EnemyHit;
+
+	return FightCost;
 }
 
 float FightMath::GetTripCost(const FDungeonTuning& Tuning, const FDungeonLevel& Level, const FDungeonGear& Weapon, const FDungeonGear* Defence)
 {
 	float AverageCost = 0.0f;
 
-	for (TTuple Mix : Level.EnemyMix)
+	for (const TPair<FName, float>& Entry : Level.EnemyMix)
 	{
-		if (const FDungeonEnemy* Enemy = Tuning.FindEnemy(Mix.Key); Enemy != nullptr)
+		const FDungeonEnemy* Enemy = Tuning.FindEnemy(Entry.Key);
+		if (Enemy != nullptr)
 		{
-			AverageCost += GetFightCost(*Enemy, Level, Weapon, Defence) * Mix.Value;
+			const float FightCost = GetFightCost(*Enemy, Level, Weapon, Defence);
+			AverageCost += FightCost * Entry.Value;
 		}
 	}
 
@@ -53,7 +58,10 @@ float FightMath::GetWorstFightCost(const FDungeonTuning& Tuning, const FDungeonL
 	for (const TPair<FName, float>& Entry : Level.EnemyMix)
 	{
 		const FDungeonEnemy* Enemy = Tuning.FindEnemy(Entry.Key);
-		if (Enemy == nullptr || Entry.Value <= 0.0f) continue;
+		if (Enemy == nullptr || Entry.Value <= 0.0f)
+		{
+			continue;
+		}
 
 		WorstCost = FMath::Max(WorstCost, GetFightCost(*Enemy, Level, Weapon, Defence));
 	}

@@ -13,7 +13,6 @@ class STextBlock;
 class IDetailsView;
 struct FAssetData;
 
-// The whole tool window
 class SCurveToolWindow : public SCompoundWidget, public FEditorUndoClient
 {
 public:
@@ -24,7 +23,7 @@ public:
 	virtual ~SCurveToolWindow() override;
 
 private:
-	// Step 6
+	// Settings and simulation controls
 	TSharedRef<SWidget> MakeSettingsPanel();
 	TSharedRef<SWidget> MakeSampleMenu();
 	void SelectSample(FName Preset);
@@ -64,10 +63,9 @@ private:
 
 	void ShowSearchResult(const FSearchWorkResult& WorkResult);
 
-	// Step 7
 	void UpdateChart(const TArray<FLevelSummary>& Before, const TArray<FLevelSummary>& After);
 
-	// Step 8
+	// Proposal review and application
 	TSharedRef<SWidget> MakeReviewList();
 	TSharedRef<ITableRow> MakeReviewRow(TSharedPtr<FReviewRow> Row, const TSharedRef<STableViewBase>& OwnerTable);
 	FReply OnAcceptClicked();
@@ -85,7 +83,7 @@ private:
 
 	TArray<FLevelSummary> SimulateAndSummarize(const FDungeonTuning& Tuning) const;
 
-	// Slate can't use UPROPERTY, so this keeps it alive
+	// Keep the tuning asset alive in Slate
 	TStrongObjectPtr<UDungeonTuningAsset> TuningAsset;
 	TSharedPtr<IDetailsView> SettingsDetails;
 	FName ActivePreset = TEXT("Expanded");

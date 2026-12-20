@@ -3,7 +3,6 @@
 #include "FightMath.h"
 #include "HAL/IConsoleManager.h"
 
-// Type these in the Output Log's Cmd box
 namespace
 {
 	FString GetArgument(const TArray<FString>& Arguments, int32 Index, const FString& Fallback)
@@ -36,19 +35,22 @@ namespace
 		}
 	}
 
-	// Every fight on every level with tier gear
+	// Compare combat costs using tier gear
 	void PrintFights(const TArray<FString>& Arguments)
 	{
 		const UDungeonTuningAsset* Asset = UDungeonTuningAsset::LoadByName(GetArgument(Arguments, 0, TEXT("Expanded")));
 
 		if (!Asset || !CheckAsset(*Asset)) return;
-		for (int32 LevelIndex = 0; LevelIndex < Asset->Tuning.Levels.Num(); LevelIndex++)
+		for (int32 LevelIndex = 0; LevelIndex < Asset->Tuning.Levels.Num(); ++LevelIndex)
 		{
 			const FDungeonLevel& Level = Asset->Tuning.Levels[LevelIndex];
 
 			for (const FDungeonGear& Gear : Asset->Tuning.Gear)
 			{
-				if (Gear.Slot != EGearSlot::Weapon || Gear.Tier != Level.GearTier) continue;
+				if (Gear.Slot != EGearSlot::Weapon || Gear.Tier != Level.GearTier)
+				{
+					continue;
+				}
 
 				FString Line = FString::Printf(TEXT("Level %d, %s:"), LevelIndex + 1, *Gear.Name.ToString());
 
@@ -114,8 +116,12 @@ namespace
 		PrintLines(DungeonSimulator::DescribeSummaries(DungeonSimulator::SummarizeLevels(Result.BestTuning, PlayersAfter)));
 	}
 
-	FAutoConsoleCommand FightsCommand(TEXT("CurveTool.Fights"), TEXT("Step 2. Every fight, no defence. [asset]"), FConsoleCommandWithArgsDelegate::CreateStatic(&PrintFights));
-	FAutoConsoleCommand OnePlayerCommand(TEXT("CurveTool.OnePlayer"), TEXT("Step 3. One player's journey. [seed] [asset]"), FConsoleCommandWithArgsDelegate::CreateStatic(&PrintOnePlayer));
-	FAutoConsoleCommand SimulateCommand(TEXT("CurveTool.Simulate"), TEXT("Step 4. Many players against the curve. [asset] [player type]"), FConsoleCommandWithArgsDelegate::CreateStatic(&PrintSimulation));
-	FAutoConsoleCommand SearchCommand(TEXT("CurveTool.Search"), TEXT("Step 5. Moves toward the curve. [preset or asset path] [player type]"), FConsoleCommandWithArgsDelegate::CreateStatic(&PrintSearch));
+	FAutoConsoleCommand FightsCommand(TEXT("CurveTool.Fights"), TEXT("Compare fight costs without defence. [preset or asset path]"),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&PrintFights));
+	FAutoConsoleCommand OnePlayerCommand(TEXT("CurveTool.OnePlayer"), TEXT("Simulate one player's journey. [seed] [preset or asset path]"),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&PrintOnePlayer));
+	FAutoConsoleCommand SimulateCommand(TEXT("CurveTool.Simulate"), TEXT("Simulate players against the target curve. [preset or asset path] [player type]"),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&PrintSimulation));
+	FAutoConsoleCommand SearchCommand(TEXT("CurveTool.Search"), TEXT("Search for tuning closer to the curve. [preset or asset path] [player type]"),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&PrintSearch));
 }

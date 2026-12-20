@@ -2,7 +2,7 @@
 
 #include "DungeonTypes.h"
 
-// What a player wears and what a trip costs
+// Equipped gear and estimated trip cost
 struct FGearKit
 {
 	const FDungeonGear* Weapon = nullptr;
@@ -10,7 +10,7 @@ struct FGearKit
 	float TripCost = 0.0f;
 };
 
-// Points into the tuning, so it must outlive this
+// Tuning data must outlive the player
 class FSimulatedPlayer
 {
 public:
@@ -39,20 +39,18 @@ private:
 	// Health saved per trip by owning this
 	float GetHealthSaved(const FDungeonGear& Gear, const FDungeonLevel& Level) const;
 
-	// Step 9: types that skip the smart choice
-	TArray<const FDungeonGear*> KeepWeaponsThisTypeUses(const TArray<const FDungeonGear*>& Weapons) const;
-	bool WantsItAnyway(const FDungeonGear& Gear) const;
+	TArray<const FDungeonGear*> FilterWeaponsForPlayerType(const TArray<const FDungeonGear*>& Weapons) const;
+	bool PrefersHigherPowerWeapon(const FDungeonGear& Gear) const;
 
 	void PayFor(const TMap<FName, int32>& Cost);
 	void AddGear(const FDungeonGear& Gear);
 
-	// Small jobs during a trip
 	float UseHeals(float Health);
 	const FDungeonEnemy* PickRandomEnemy(const FDungeonLevel& Level);
 	void CollectRoomLoot(const FDungeonLevel& Level, const FDungeonEnemy& Enemy, TMap<FName, int32>& Bag);
 	void BringBagHome(const TMap<FName, int32>& Bag);
 
-	// Step 9: null when there is no chest
+	// Returns null if no chest gear is found
 	const FDungeonGear* OpenChest(const FDungeonLevel& Level);
 
 	const FDungeonTuning& Tuning;

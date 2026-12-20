@@ -7,23 +7,29 @@ TArray<FPlayerLevelResult> DungeonSimulator::SimulateOnePlayer(const FDungeonTun
 	FSimulatedPlayer Player(World, PlayerType, Seed);
 	TArray<FPlayerLevelResult> Results;
 
-	for (int i = 0; i < World.Levels.Num(); ++i)
+	for (int32 LevelIndex = 0; LevelIndex < World.Levels.Num(); ++LevelIndex)
 	{
+		const FDungeonLevel& Level = World.Levels[LevelIndex];
 		FPlayerLevelResult LevelResult;
-		LevelResult.LevelIndex = i;
+		LevelResult.LevelIndex = LevelIndex;
+
 		while (!LevelResult.bClearedLevel && LevelResult.Trips < World.MaxTrips)
 		{
-			Player.CraftAtCamp(World.Levels[i]);
+			Player.CraftAtCamp(Level);
+
+			// Record the kit before the first trip
 			if (LevelResult.Trips == 0)
 			{
-				LevelResult.ArrivalChallenge = Player.GetArrivalChallenge(World.Levels[i]);
-				FGearKit BestKit = Player.PickBestKit(World.Levels[i]);
+				LevelResult.ArrivalChallenge = Player.GetArrivalChallenge(Level);
+				const FGearKit BestKit = Player.PickBestKit(Level);
 				if (!BestKit.Weapon) return Results;
+
 				LevelResult.WeaponPower = BestKit.Weapon->GetPower();
 				LevelResult.Weapon = BestKit.Weapon->Name;
 				LevelResult.Defence = BestKit.Defence == nullptr ? NAME_None : BestKit.Defence->Name;
 			}
-			const ETripResult TripResult = Player.TakeTrip(World.Levels[i]);
+
+			const ETripResult TripResult = Player.TakeTrip(Level);
 			LevelResult.Trips++;
 
 			switch (TripResult)
@@ -61,9 +67,9 @@ TArray<FPlayerLevelResult> DungeonSimulator::SimulateManyPlayers(const FDungeonT
 {
 	TArray<FPlayerLevelResult> AllResults;
 
-	for (int i = 0; i < PlayerCount; ++i)
+	for (int32 PlayerIndex = 0; PlayerIndex < PlayerCount; ++PlayerIndex)
 	{
-		AllResults.Append(SimulateOnePlayer(Tuning, PlayerType, FirstSeed + i));
+		AllResults.Append(SimulateOnePlayer(Tuning, PlayerType, FirstSeed + PlayerIndex));
 	}
 
 	return AllResults;
@@ -73,27 +79,26 @@ TArray<FLevelSummary> DungeonSimulator::SummarizeLevels(const FDungeonTuning& Tu
 {
 	TArray<FLevelSummary> Summaries;
 
-	for (int i = 0; i < Tuning.Levels.Num(); ++i)
+	for (int32 LevelIndex = 0; LevelIndex < Tuning.Levels.Num(); ++LevelIndex)
 	{
+		const FDungeonLevel& Level = Tuning.Levels[LevelIndex];
 		FLevelSummary LevelSummary;
-		LevelSummary.LevelIndex = i;
-		LevelSummary.TargetChallenge = Tuning.Levels[i].TargetChallenge;
+		LevelSummary.LevelIndex = LevelIndex;
+		LevelSummary.TargetChallenge = Level.TargetChallenge;
 
 		float ChallengeTotal = 0.0f;
 		int32 ArrivalTotal = 0;
-		int32 DeathTotal = 0;
 		int32 FirstClearedTotal = 0;
 		int32 QuitTotal = 0;
 		TArray<float> Challenges;
 
-		for (FPlayerLevelResult Result : Results)
+		for (const FPlayerLevelResult& Result : Results)
 		{
-			if (Result.LevelIndex == i)
+			if (Result.LevelIndex == LevelIndex)
 			{
 				ArrivalTotal++;
 				Challenges.Add(Result.ArrivalChallenge);
 				ChallengeTotal += Result.ArrivalChallenge;
-				DeathTotal += Result.Deaths;
 
 				if (Result.bClearedFirstTrip)
 				{
@@ -115,16 +120,16 @@ TArray<FLevelSummary> DungeonSimulator::SummarizeLevels(const FDungeonTuning& Tu
 			LevelSummary.AverageChallenge = ChallengeTotal / static_cast<float>(ArrivalTotal);
 
 			Challenges.Sort();
-			int32 Unlucky = FMath::Min(Challenges.Num() - 1, FMath::FloorToInt(LevelSummary.PlayersWhoArrived * 0.9f));
-			LevelSummary.UnluckyChallenge = Challenges[Unlucky];
+			const int32 PercentileIndex = FMath::Min(Challenges.Num() - 1, FMath::FloorToInt(LevelSummary.PlayersWhoArrived * 0.9f));
+			LevelSummary.UnluckyChallenge = Challenges[PercentileIndex];
 		}
 
 		const float Drift = LevelSummary.AverageChallenge - LevelSummary.TargetChallenge;
-		if (Drift > Tuning.Levels[i].AllowedDrift)
+		if (Drift > Level.AllowedDrift)
 		{
 			LevelSummary.Verdict = ELevelVerdict::TooHard;
 		}
-		else if (Drift < -Tuning.Levels[i].AllowedDrift)
+		else if (Drift < -Level.AllowedDrift)
 		{
 			LevelSummary.Verdict = ELevelVerdict::TooEasy;
 		}
@@ -153,17 +158,17 @@ float DungeonSimulator::GetDistanceFromCurve(const TArray<FLevelSummary>& Summar
 
 FDungeonTuning DungeonSimulator::RollRandomWorld(const FDungeonTuning& Tuning, int32 Seed)
 {
-	FDungeonTuning TuningCopy = Tuning;
-	if (Tuning.MixVariety <= 0.0f) return TuningCopy;
+	FDungeonTuning RandomizedTuning = Tuning;
+	if (Tuning.MixVariety <= 0.0f) return RandomizedTuning;
 
 	const int32 WorldSeed = HashCombine(GetTypeHash(Seed), 12345U);
 	FRandomStream Random(WorldSeed);
 
-	for (FDungeonLevel& Level : TuningCopy.Levels)
+	for (FDungeonLevel& Level : RandomizedTuning.Levels)
 	{
 		float LevelTotal = 0.0f;
 
-		for (TTuple<FName, float>& EnemyMix : Level.EnemyMix)
+		for (TPair<FName, float>& EnemyMix : Level.EnemyMix)
 		{
 			EnemyMix.Value *= Random.FRandRange(1.0f - Tuning.MixVariety, 1.0f + Tuning.MixVariety);
 			LevelTotal += EnemyMix.Value;
@@ -174,13 +179,14 @@ FDungeonTuning DungeonSimulator::RollRandomWorld(const FDungeonTuning& Tuning, i
 			continue;
 		}
 
-		for (TTuple<FName, float>& EnemyMix : Level.EnemyMix)
+		// Normalize the randomized chances
+		for (TPair<FName, float>& EnemyMix : Level.EnemyMix)
 		{
 			EnemyMix.Value /= LevelTotal;
 		}
 	}
 
-	return TuningCopy;
+	return RandomizedTuning;
 }
 
 FString DungeonSimulator::GetVerdictText(ELevelVerdict Verdict)

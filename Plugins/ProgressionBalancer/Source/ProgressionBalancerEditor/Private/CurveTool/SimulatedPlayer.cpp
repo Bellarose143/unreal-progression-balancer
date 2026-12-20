@@ -1,5 +1,6 @@
 #include "SimulatedPlayer.h"
 #include "FightMath.h"
+#include "Math/NumericLimits.h"
 
 namespace
 {
@@ -41,41 +42,42 @@ FSimulatedPlayer::FSimulatedPlayer(const FDungeonTuning& InTuning, const FDungeo
 
 bool FSimulatedPlayer::CanAfford(const TMap<FName, int32>& Cost) const
 {
-	for (TTuple Entry : Cost)
+	for (const TPair<FName, int32>& Entry : Cost)
 	{
 		if (GetMaterialCount(Entry.Key) < Entry.Value)
 		{
 			return false;
 		}
 	}
+
 	return true;
 }
 
 FGearKit FSimulatedPlayer::PickBestKitFrom(const FDungeonLevel& Level, const TArray<const FDungeonGear*>& Weapons, const TArray<const FDungeonGear*>& Defences) const
 {
-	const TArray<const FDungeonGear*> WeaponsToTry = KeepWeaponsThisTypeUses(Weapons);
-	FGearKit Best;
+	const TArray<const FDungeonGear*> WeaponsToTry = FilterWeaponsForPlayerType(Weapons);
+	FGearKit BestKit;
 
-	float BestCost = std::numeric_limits<float>::max();
-	TArray<const FDungeonGear*> DefenceCopy = Defences;
-	DefenceCopy.Add(nullptr);
+	float BestCost = TNumericLimits<float>::Max();
+	TArray<const FDungeonGear*> DefencesToTry = Defences;
+	DefencesToTry.Add(nullptr);
 
 	for (const FDungeonGear* Weapon : WeaponsToTry)
 	{
-		for (const FDungeonGear* Defence : DefenceCopy)
+		for (const FDungeonGear* Defence : DefencesToTry)
 		{
-			float TripCost = FightMath::GetTripCost(Tuning, Level, *Weapon, Defence);
+			const float TripCost = FightMath::GetTripCost(Tuning, Level, *Weapon, Defence);
 			if (TripCost < BestCost)
 			{
 				BestCost = TripCost;
-				Best.Weapon = Weapon;
-				Best.Defence = Defence;
-				Best.TripCost = TripCost;
+				BestKit.Weapon = Weapon;
+				BestKit.Defence = Defence;
+				BestKit.TripCost = TripCost;
 			}
 		}
 	}
 
-	return Best;
+	return BestKit;
 }
 
 void FSimulatedPlayer::CraftAtCamp(const FDungeonLevel& Level)
@@ -83,7 +85,7 @@ void FSimulatedPlayer::CraftAtCamp(const FDungeonLevel& Level)
 	while (true)
 	{
 		const FDungeonGear* BestGear = nullptr;
-		int32 Savings = 0;
+		int32 BestWholeHealthSaving = 0;
 
 		for (const FDungeonGear& Gear : Tuning.Gear)
 		{
@@ -97,31 +99,25 @@ void FSimulatedPlayer::CraftAtCamp(const FDungeonLevel& Level)
 				continue;
 			}
 
-			if (float healthSaved = GetHealthSaved(Gear, Level); healthSaved > Savings)
+			const float HealthSaved = GetHealthSaved(Gear, Level);
+			if (HealthSaved > BestWholeHealthSaving)
 			{
 				BestGear = &Gear;
-				Savings = healthSaved;
+				BestWholeHealthSaving = static_cast<int32>(HealthSaved);
 			}
 		}
 
 		if (CanAfford(Tuning.BandageCost)
 			&& Heals < Tuning.MaxHeals
-			&& Tuning.HealAmount > Savings)
+			&& Tuning.HealAmount > BestWholeHealthSaving)
 		{
 			PayFor(Tuning.BandageCost);
 			Heals++;
 		}
-		else if (Savings > SmallestUsefulSaving)
+		else if (BestWholeHealthSaving > SmallestUsefulSaving)
 		{
 			PayFor(BestGear->Cost);
-			if (BestGear->Slot == EGearSlot::Defence)
-			{
-				OwnedDefences.Add(BestGear);
-			}
-			else
-			{
-				OwnedWeapons.Add(BestGear);
-			}
+			AddGear(*BestGear);
 		}
 		else
 		{
@@ -139,14 +135,14 @@ ETripResult FSimulatedPlayer::TakeTrip(const FDungeonLevel& Level)
 	float Health = Tuning.MaxHealth;
 	TMap<FName, int32> Bag;
 	TArray<const FDungeonGear*> FoundGear;
-	bool IsGoingHome = false;
+	bool bIsGoingHome = false;
 
-	for (int i = 0; i < Tuning.RoomsPerTrip; ++i)
+	for (int32 RoomIndex = 0; RoomIndex < Tuning.RoomsPerTrip; ++RoomIndex)
 	{
 		Health = UseHeals(Health);
-		if (i > 0 && Health < WorstFightCost * Skill * PlayerType.Caution)
+		if (RoomIndex > 0 && Health < WorstFightCost * Skill * PlayerType.Caution)
 		{
-			IsGoingHome = true;
+			bIsGoingHome = true;
 			break;
 		}
 
@@ -156,7 +152,9 @@ ETripResult FSimulatedPlayer::TakeTrip(const FDungeonLevel& Level)
 			continue;
 		}
 
-		Health -= FightMath::GetFightCost(*RoomEnemy, Level, *Kit.Weapon, Kit.Defence) * Skill * Random.FRandRange(0.75f, 1.25f);
+		const float FightCost = FightMath::GetFightCost(*RoomEnemy, Level, *Kit.Weapon, Kit.Defence);
+		const float DamageVariation = Random.FRandRange(0.75f, 1.25f);
+		Health -= FightCost * Skill * DamageVariation;
 		if (Health <= 0)
 		{
 			return ETripResult::Died;
@@ -181,18 +179,18 @@ ETripResult FSimulatedPlayer::TakeTrip(const FDungeonLevel& Level)
 		}
 	}
 
-	return IsGoingHome ? ETripResult::WentHome : ETripResult::Cleared;
+	return bIsGoingHome ? ETripResult::WentHome : ETripResult::Cleared;
 }
 
 float FSimulatedPlayer::GetArrivalChallenge(const FDungeonLevel& Level) const
 {
-	int32 Health = Tuning.MaxHealth + Tuning.HealAmount * Heals;
-	FGearKit BestKit = PickBestKit(Level);
+	const int32 HealthBudget = Tuning.MaxHealth + Tuning.HealAmount * Heals;
+	const FGearKit BestKit = PickBestKit(Level);
 
-	return BestKit.TripCost / Health;
+	return BestKit.TripCost / HealthBudget;
 }
 
-TArray<const FDungeonGear*> FSimulatedPlayer::KeepWeaponsThisTypeUses(const TArray<const FDungeonGear*>& Weapons) const
+TArray<const FDungeonGear*> FSimulatedPlayer::FilterWeaponsForPlayerType(const TArray<const FDungeonGear*>& Weapons) const
 {
 	if (PlayerType.GearChoice == EGearChoice::LowestCost || Weapons.IsEmpty()) return Weapons;
 
@@ -231,7 +229,7 @@ TArray<const FDungeonGear*> FSimulatedPlayer::KeepWeaponsThisTypeUses(const TArr
 	return KeptWeapons;
 }
 
-bool FSimulatedPlayer::WantsItAnyway(const FDungeonGear& Gear) const
+bool FSimulatedPlayer::PrefersHigherPowerWeapon(const FDungeonGear& Gear) const
 {
 	if (PlayerType.GearChoice != EGearChoice::HighestPower)
 	{
@@ -282,7 +280,7 @@ FGearKit FSimulatedPlayer::PickBestKit(const FDungeonLevel& Level) const
 
 float FSimulatedPlayer::GetHealthSaved(const FDungeonGear& Gear, const FDungeonLevel& Level) const
 {
-	if (WantsItAnyway(Gear)) return 1000.0f + Gear.GetPower();
+	if (PrefersHigherPowerWeapon(Gear)) return 1000.0f + Gear.GetPower();
 
 	TArray<const FDungeonGear*> Weapons = OwnedWeapons;
 	TArray<const FDungeonGear*> Defences = OwnedDefences;
@@ -361,12 +359,18 @@ const FDungeonEnemy* FSimulatedPlayer::PickRandomEnemy(const FDungeonLevel& Leve
 
 	for (const TPair<FName, float>& Entry : Level.EnemyMix)
 	{
-		if (Entry.Value <= 0.0f) continue;
+		if (Entry.Value <= 0.0f)
+		{
+			continue;
+		}
 
 		Picked = Tuning.FindEnemy(Entry.Key);
 		Roll -= Entry.Value;
 
-		if (Roll < 0.0f) break;
+		if (Roll < 0.0f)
+		{
+			break;
+		}
 	}
 
 	return Picked;

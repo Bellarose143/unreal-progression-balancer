@@ -126,8 +126,8 @@ FString FTuningKnob::GetLabel() const
 
 UDungeonTuningAsset::UDungeonTuningAsset()
 {
-	Tuning = DungeonDraft::MakeExpandedTuning();
-	Knobs = DungeonDraft::MakeExpandedKnobs();
+	Tuning = DungeonSamples::MakeExpandedTuning();
+	Knobs = DungeonSamples::MakeExpandedKnobs();
 	PlayersPerTry = 500;
 	MaxTries = 160;
 }
@@ -137,15 +137,15 @@ UDungeonTuningAsset* UDungeonTuningAsset::CreateSample(FName Preset)
 	UDungeonTuningAsset* Asset = NewObject<UDungeonTuningAsset>(GetTransientPackage(), NAME_None, RF_Transactional);
 	if (Preset == TEXT("Draft"))
 	{
-		Asset->Tuning = DungeonDraft::MakeDraftTuning();
-		Asset->Knobs = DungeonDraft::MakeDraftKnobs();
+		Asset->Tuning = DungeonSamples::MakeDraftTuning();
+		Asset->Knobs = DungeonSamples::MakeDraftKnobs();
 		Asset->PlayersPerTry = 1000;
 		Asset->MaxTries = 200;
 	}
 	else if (Preset == TEXT("Benchmark"))
 	{
-		Asset->Tuning = DungeonDraft::MakeRaceTuning();
-		Asset->Knobs = DungeonDraft::MakeRaceKnobs();
+		Asset->Tuning = DungeonSamples::MakeBenchmarkTuning();
+		Asset->Knobs = DungeonSamples::MakeBenchmarkKnobs();
 		Asset->PlayersPerTry = 1000;
 		Asset->MaxTries = 200;
 	}
@@ -173,24 +173,24 @@ void UDungeonTuningAsset::ResetToDraft()
 {
 	const FScopedTransaction Transaction(NSLOCTEXT("ProgressionBalancer", "ResetDraft", "Reset to Draft sample"));
 	Modify();
-	Tuning = DungeonDraft::MakeDraftTuning();
-	Knobs = DungeonDraft::MakeDraftKnobs();
+	Tuning = DungeonSamples::MakeDraftTuning();
+	Knobs = DungeonSamples::MakeDraftKnobs();
 }
 
 void UDungeonTuningAsset::ResetToRace()
 {
 	const FScopedTransaction Transaction(NSLOCTEXT("ProgressionBalancer", "ResetRace", "Reset to Benchmark sample"));
 	Modify();
-	Tuning = DungeonDraft::MakeRaceTuning();
-	Knobs = DungeonDraft::MakeRaceKnobs();
+	Tuning = DungeonSamples::MakeBenchmarkTuning();
+	Knobs = DungeonSamples::MakeBenchmarkKnobs();
 }
 
 void UDungeonTuningAsset::ResetToExpanded()
 {
 	const FScopedTransaction Transaction(NSLOCTEXT("ProgressionBalancer", "ResetExpanded", "Reset to Expanded sample"));
 	Modify();
-	Tuning = DungeonDraft::MakeExpandedTuning();
-	Knobs = DungeonDraft::MakeExpandedKnobs();
+	Tuning = DungeonSamples::MakeExpandedTuning();
+	Knobs = DungeonSamples::MakeExpandedKnobs();
 }
 
 namespace
@@ -272,7 +272,7 @@ namespace
 	}
 }
 
-FDungeonTuning DungeonDraft::MakeDraftTuning()
+FDungeonTuning DungeonSamples::MakeDraftTuning()
 {
 	FDungeonTuning Tuning;
 
@@ -326,7 +326,7 @@ FDungeonTuning DungeonDraft::MakeDraftTuning()
 	return Tuning;
 }
 
-TArray<FTuningKnob> DungeonDraft::MakeDraftKnobs()
+TArray<FTuningKnob> DungeonSamples::MakeDraftKnobs()
 {
 	TArray<FTuningKnob> Knobs;
 	Knobs.Add(MakeKnob(EKnobKind::EnemyHealth, TEXT("Shellback"), NAME_None, 30, 45));
@@ -336,7 +336,7 @@ TArray<FTuningKnob> DungeonDraft::MakeDraftKnobs()
 	return Knobs;
 }
 
-FDungeonTuning DungeonDraft::MakeRaceTuning()
+FDungeonTuning DungeonSamples::MakeBenchmarkTuning()
 {
 	FDungeonTuning Tuning = MakeDraftTuning();
 
@@ -359,9 +359,9 @@ FDungeonTuning DungeonDraft::MakeRaceTuning()
 	return Tuning;
 }
 
-TArray<FTuningKnob> DungeonDraft::MakeRaceKnobs()
+TArray<FTuningKnob> DungeonSamples::MakeBenchmarkKnobs()
 {
-	// Enemy health is locked, so no undoing the problem
+	// Keep enemy health fixed in this search
 	TArray<FTuningKnob> Knobs;
 	Knobs.Add(MakeKnob(EKnobKind::EnemyHit, TEXT("Rats"), NAME_None, 2, 4));
 	Knobs.Add(MakeKnob(EKnobKind::EnemyHit, TEXT("Boar"), NAME_None, 5, 9));
@@ -375,9 +375,9 @@ TArray<FTuningKnob> DungeonDraft::MakeRaceKnobs()
 	return Knobs;
 }
 
-FDungeonTuning DungeonDraft::MakeExpandedTuning()
+FDungeonTuning DungeonSamples::MakeExpandedTuning()
 {
-	FDungeonTuning Tuning = MakeRaceTuning();
+	FDungeonTuning Tuning = MakeBenchmarkTuning();
 	Tuning.MixVariety = 0.45f;
 	Tuning.ChestChance = 0.10f;
 
@@ -398,7 +398,7 @@ FDungeonTuning DungeonDraft::MakeExpandedTuning()
 	Tuning.Gear.Add(MakeDefence(TEXT("Drake Plate"), EGearFamily::Padding, 5, 5, 0.0f, { { TEXT("Obsidian"), 4 }, { TEXT("Steel"), 3 } }));
 	Tuning.Gear.Add(MakeDefence(TEXT("Silver Binding"), EGearFamily::Net, 5, 0, 2.0f, { { TEXT("Silk"), 9 }, { TEXT("Silver"), 4 } }));
 
-	// Introduce different enemies and new materials.
+	// Expand encounters and material drops
 	Tuning.Levels[2].EnemyMix = { { TEXT("Rats"), 0.20f }, { TEXT("Shellback"), 0.50f }, { TEXT("Cave Spiders"), 0.30f } };
 	Tuning.Levels[3].EnemyMix = { { TEXT("Rats"), 0.40f }, { TEXT("Cave Spiders"), 0.40f }, { TEXT("Boar"), 0.20f } };
 	Tuning.Levels[4].EnemyMix = { { TEXT("Boar"), 0.35f }, { TEXT("Shellback"), 0.25f }, { TEXT("Wraith"), 0.40f } };
@@ -434,9 +434,9 @@ FDungeonTuning DungeonDraft::MakeExpandedTuning()
 	return Tuning;
 }
 
-TArray<FTuningKnob> DungeonDraft::MakeExpandedKnobs()
+TArray<FTuningKnob> DungeonSamples::MakeExpandedKnobs()
 {
-	TArray<FTuningKnob> Knobs = MakeRaceKnobs();
+	TArray<FTuningKnob> Knobs = MakeBenchmarkKnobs();
 	Knobs.Add(MakeKnob(EKnobKind::EnemyHit, TEXT("Cave Spiders"), NAME_None, 3, 6));
 	Knobs.Add(MakeKnob(EKnobKind::EnemyHit, TEXT("Wraith"), NAME_None, 4, 8));
 	Knobs.Add(MakeKnob(EKnobKind::EnemyHealth, TEXT("Iron Golem"), NAME_None, 48, 72));
@@ -452,12 +452,16 @@ TArray<FTuningKnob> DungeonDraft::MakeExpandedKnobs()
 
 namespace
 {
-	// Finds the number a knob points at
-	int32* FindKnobNumber(FDungeonTuning& Tuning, const FTuningKnob& Knob)
+	// Preserve constness of the tuning data
+	template <typename ValueType, typename TuningType>
+	ValueType* FindKnobValue(TuningType& Tuning, const FTuningKnob& Knob)
 	{
-		for (FDungeonEnemy& Enemy : Tuning.Enemies)
+		for (auto& Enemy : Tuning.Enemies)
 		{
-			if (Enemy.Name != Knob.Target) continue;
+			if (Enemy.Name != Knob.Target)
+			{
+				continue;
+			}
 
 			switch (Knob.Kind)
 			{
@@ -472,9 +476,12 @@ namespace
 			}
 		}
 
-		for (FDungeonGear& Gear : Tuning.Gear)
+		for (auto& Gear : Tuning.Gear)
 		{
-			if (Gear.Name != Knob.Target) continue;
+			if (Gear.Name != Knob.Target)
+			{
+				continue;
+			}
 
 			switch (Knob.Kind)
 			{
@@ -487,7 +494,7 @@ namespace
 			}
 		}
 
-		UE_LOG(LogCurveTool, Warning, TEXT("This knob points at nothing: %s"), *Knob.GetLabel());
+		UE_LOG(LogCurveTool, Warning, TEXT("Tuning knob target not found: %s"), *Knob.GetLabel());
 
 		return nullptr;
 	}
@@ -497,11 +504,11 @@ FString TuningKnobs::GetValidationError(const FDungeonTuning& Tuning, const TArr
 {
 	for (const FTuningKnob& Knob : Knobs)
 	{
-		const int32* Number = FindKnobNumber(const_cast<FDungeonTuning&>(Tuning), Knob);
+		const int32* Value = FindKnobValue<const int32>(Tuning, Knob);
 		const bool bPositiveMinimum = Knob.Kind == EKnobKind::EnemyHealth ||
 			Knob.Kind == EKnobKind::EnemyHit || Knob.Kind == EKnobKind::GearDamage;
 		const int32 MinimumAllowed = bPositiveMinimum ? 1 : 0;
-		if (!Number || Knob.Minimum < MinimumAllowed || Knob.Minimum > Knob.Maximum)
+		if (!Value || Knob.Minimum < MinimumAllowed || Knob.Minimum > Knob.Maximum)
 		{
 			return FString::Printf(TEXT("Check the target and limits for %s."), *Knob.GetLabel());
 		}
@@ -511,18 +518,17 @@ FString TuningKnobs::GetValidationError(const FDungeonTuning& Tuning, const TArr
 
 int32 TuningKnobs::GetValue(const FDungeonTuning& Tuning, const FTuningKnob& Knob)
 {
-	// Only reads, so the const_cast is safe here
-	const int32* Number = FindKnobNumber(const_cast<FDungeonTuning&>(Tuning), Knob);
+	const int32* Value = FindKnobValue<const int32>(Tuning, Knob);
 
-	return Number != nullptr ? *Number : 0;
+	return Value != nullptr ? *Value : 0;
 }
 
 void TuningKnobs::SetValue(FDungeonTuning& Tuning, const FTuningKnob& Knob, int32 NewValue)
 {
-	int32* Number = FindKnobNumber(Tuning, Knob);
+	int32* Value = FindKnobValue<int32>(Tuning, Knob);
 
-	if (Number != nullptr)
+	if (Value != nullptr)
 	{
-		*Number = NewValue;
+		*Value = NewValue;
 	}
 }

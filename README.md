@@ -32,7 +32,7 @@ The plugin includes all sample data in C++, so it requires no marketplace assets
 
 ## Use your own data
 
-The demo project includes a saved `DA_ExampleDungeon` asset ready to select. To create your own, in the Content Browser choose **Add > Data > Data Asset** (or search for Data Asset), then pick **Dungeon Tuning Asset**. Name and save the asset. New tuning assets begin with the Expanded sample. The asset also exposes Reset to Draft, Reset to Race (Benchmark), and Reset to Expanded actions for replacing its tuning. Pick your asset in the tool under **Or choose a saved tuning asset**. You can edit it directly in the tool and save the project asset using Unreal's normal save workflow.
+The demo project includes a saved `DA_ExampleDungeon` asset ready to select. To create your own, in the Content Browser choose **Add > Data > Data Asset** (or search for Data Asset), then pick **Dungeon Tuning Asset**. Name and save the asset. New tuning assets begin with the Expanded sample. The asset also exposes Reset to Draft, Reset to Benchmark, and Reset to Expanded actions for replacing its tuning. Pick your asset in the tool under **Or choose a saved tuning asset**. You can edit it directly in the tool and save the project asset using Unreal's normal save workflow.
 
 | Data | What to configure |
 | --- | --- |
